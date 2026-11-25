@@ -11,6 +11,30 @@ from lark.visitors import Interpreter
 # 1. ПРЕПРОЦЕССОР ОТСТУПОВ
 # ==========================================
 
+def remove_comments(line):
+    """Удаляет комментарии, но не трогает # внутри строк."""
+    in_string = False
+    escape_next = False
+    result = []
+    for char in line:
+        if escape_next:
+            result.append(char)
+            escape_next = False
+            continue
+        if char == '\\':
+            result.append(char)
+            escape_next = True
+            continue
+        if char == '"':
+            in_string = not in_string
+            result.append(char)
+            continue
+        if char == '#' and not in_string:
+            break
+        result.append(char)
+    return ''.join(result)
+
+
 def preprocess_indentation(code):
     """Преобразует отступы в специальные маркеры _INDENT и _DEDENT."""
     lines = code.split('\n')
@@ -18,7 +42,7 @@ def preprocess_indentation(code):
     indent_stack = [0]
 
     for line_num, line in enumerate(lines, 1):
-        code_part = re.sub(r'#.*$', '', line)
+        code_part = remove_comments(line)
         stripped = code_part.lstrip()
 
         if not stripped:
@@ -61,6 +85,7 @@ grammar = r"""
 
     ?statement: _PRINT expression                     -> print_stmt
               | _VAR CNAME _EQ expression            -> var_decl_stmt
+              | CNAME _LBRACKET expression _RBRACKET _EQ expression -> index_assign_stmt
               | CNAME _EQ expression                 -> assign_stmt
               | _FUNC CNAME _LPAREN arg_list? _RPAREN _COLON body -> func_decl
               | _RETURN expression?                  -> return_stmt
@@ -108,6 +133,8 @@ grammar = r"""
            | ESCAPED_STRING                      -> string
            | TRUE                                -> bool_true
            | FALSE                               -> bool_false
+           | _LBRACKET expr_list? _RBRACKET      -> list_literal
+           | CNAME _LBRACKET expression _RBRACKET -> index_access
            | CNAME _LPAREN expr_list? _RPAREN    -> func_call
            | "-" factor                          -> neg
            | _INPUT _LPAREN _RPAREN              -> input_fn
@@ -135,6 +162,8 @@ grammar = r"""
     _COLON: ":"
     _LPAREN: "("
     _RPAREN: ")"
+    _LBRACKET: "["
+    _RBRACKET: "]"
     _INDENT: "__SCRIPTL_INDENT__"
     _DEDENT: "__SCRIPTL_DEDENT__"
 
@@ -163,6 +192,8 @@ class ReturnException(Exception):
 
 
 class GUIInterpreter(Interpreter):
+    BUILTINS = {"len", "append", "pop", "insert", "delete", "type", "consol_write"}
+
     def __init__(self, output_callback, input_callback, stop_event):
         self.env = [{}]
         self.output_callback = output_callback
@@ -201,12 +232,42 @@ class GUIInterpreter(Interpreter):
             self.output_callback("true" if val else "false")
         elif val is None:
             self.output_callback("null")
+        elif isinstance(val, list):
+            self.output_callback(self._format_list(val))
         else:
             self.output_callback(str(val))
+
+    def _format_list(self, lst, depth=0, max_items=15):
+        """Рекурсивное форматирование списка для вывода."""
+        if depth > 5:
+            return "[...]"
+
+        items = []
+        display_count = min(len(lst), max_items)
+
+        for i in range(display_count):
+            item = lst[i]
+            if isinstance(item, bool):
+                items.append("true" if item else "false")
+            elif item is None:
+                items.append("null")
+            elif isinstance(item, list):
+                items.append(self._format_list(item, depth + 1, max_items))
+            elif isinstance(item, str):
+                items.append(f'"{item}"')
+            else:
+                items.append(str(item))
+
+        if len(lst) > max_items:
+            items.append("...")
+
+        return "[" + ", ".join(items) + "]"
 
     def var_decl_stmt(self, tree):
         self._check_stop()
         var_name = str(tree.children[0])
+        if var_name in self.BUILTINS:
+            raise NameError(f"Нельзя использовать встроенное имя '{var_name}' для переменной.")
         if var_name in self.env[-1]:
             raise NameError(f"Переменная '{var_name}' уже объявлена в этой области.")
         val = self.visit(tree.children[1])
@@ -219,6 +280,30 @@ class GUIInterpreter(Interpreter):
         val = self.visit(tree.children[1])
         return self._set_var(var_name, val)
 
+    def index_assign_stmt(self, tree):
+        self._check_stop()
+        var_name = str(tree.children[0])
+        idx = self.visit(tree.children[1])
+        val = self.visit(tree.children[2])
+
+        arr = None
+        for scope in reversed(self.env):
+            if var_name in scope:
+                arr = scope[var_name]
+                break
+
+        if arr is None:
+            raise NameError(f"Переменная '{var_name}' не найдена.")
+        if not isinstance(arr, list):
+            raise TypeError(f"Переменная '{var_name}' не является списком.")
+        if not isinstance(idx, int) or isinstance(idx, bool):
+            raise TypeError("Индекс должен быть целым числом.")
+        if idx < 0 or idx >= len(arr):
+            raise IndexError(f"Индекс {idx} вне границ списка (длина {len(arr)}).")
+
+        arr[idx] = val
+        return val
+
     def block_body(self, tree):
         for stmt in tree.children:
             self._check_stop()
@@ -230,15 +315,15 @@ class GUIInterpreter(Interpreter):
 
     def func_decl(self, tree):
         name = str(tree.children[0])
+        if name in self.BUILTINS:
+            raise NameError(f"Нельзя переопределить встроенную функцию '{name}'.")
+
         if len(tree.children) == 3:
             params = self.visit(tree.children[1])
             body = tree.children[2]
         else:
             params = []
             body = tree.children[1]
-
-        if name == "consol_write":
-            raise NameError("Нельзя переопределить встроенную функцию 'consol_write'.")
 
         self.env[-1][name] = {'type': 'func', 'params': params, 'body': body}
 
@@ -249,6 +334,9 @@ class GUIInterpreter(Interpreter):
             args = self.visit(tree.children[1])
         else:
             args = []
+
+        if name in self.BUILTINS:
+            return self._call_builtin(name, args)
 
         func_def = self._get_var(name)
         if not isinstance(func_def, dict) or func_def.get('type') != 'func':
@@ -270,6 +358,75 @@ class GUIInterpreter(Interpreter):
         finally:
             self.env.pop()
 
+    def _call_builtin(self, name, args):
+        """Логика встроенных функций."""
+        if name == "len":
+            if len(args) != 1:
+                raise TypeError("len() принимает 1 аргумент.")
+            arg = args[0]
+            if isinstance(arg, (list, str)):
+                return len(arg)
+            raise TypeError("len() работает только со списками и строками.")
+
+        if name == "append":
+            if len(args) != 2:
+                raise TypeError("append() принимает 2 аргумента: список и значение.")
+            if not isinstance(args[0], list):
+                raise TypeError("Первый аргумент append() должен быть списком.")
+            args[0].append(args[1])
+            return None
+
+        if name == "pop":
+            if len(args) != 1:
+                raise TypeError("pop() принимает 1 аргумент: список.")
+            if not isinstance(args[0], list):
+                raise TypeError("Аргумент pop() должен быть списком.")
+            if len(args[0]) == 0:
+                raise IndexError("pop() из пустого списка.")
+            return args[0].pop()
+
+        if name == "insert":
+            if len(args) != 3:
+                raise TypeError("insert() принимает 3 аргумента: список, индекс, значение.")
+            if not isinstance(args[0], list):
+                raise TypeError("Первый аргумент insert() должен быть списком.")
+            if not isinstance(args[1], int) or isinstance(args[1], bool):
+                raise TypeError("Индекс должен быть целым числом.")
+            idx = args[1]
+            if idx < 0 or idx > len(args[0]):
+                raise IndexError(f"Индекс {idx} вне границ для insert (допустимо 0..{len(args[0])}).")
+            args[0].insert(idx, args[2])
+            return None
+
+        if name == "delete":
+            if len(args) != 2:
+                raise TypeError("delete() принимает 2 аргумента: список и индекс.")
+            if not isinstance(args[0], list):
+                raise TypeError("Первый аргумент delete() должен быть списком.")
+            if not isinstance(args[1], int) or isinstance(args[1], bool):
+                raise TypeError("Индекс должен быть целым числом.")
+            idx = args[1]
+            if idx < 0 or idx >= len(args[0]):
+                raise IndexError(f"Индекс {idx} вне границ списка (длина {len(args[0])}).")
+            return args[0].pop(idx)
+
+        if name == "type":
+            if len(args) != 1:
+                raise TypeError("type() принимает 1 аргумент.")
+            arg = args[0]
+            if isinstance(arg, bool): return "bool"
+            if isinstance(arg, int): return "int"
+            if isinstance(arg, float): return "float"
+            if isinstance(arg, str): return "str"
+            if isinstance(arg, list): return "list"
+            if arg is None: return "null"
+            return "unknown"
+
+        if name == "consol_write":
+            raise NameError("Ошибка вызова встроенной функции ввода.")
+
+        raise NameError(f"Неизвестная встроенная функция '{name}'.")
+
     def return_stmt(self, tree):
         self._check_stop()
         val = self.visit(tree.children[0]) if tree.children else None
@@ -280,6 +437,22 @@ class GUIInterpreter(Interpreter):
 
     def expr_list(self, tree):
         return [self.visit(child) for child in tree.children]
+
+    def list_literal(self, tree):
+        if tree.children:
+            return self.visit(tree.children[0])
+        return []
+
+    def index_access(self, tree):
+        arr = self.visit(tree.children[0])
+        idx = self.visit(tree.children[1])
+        if not isinstance(arr, list):
+            raise TypeError("Обращение по индексу возможно только к списку.")
+        if not isinstance(idx, int) or isinstance(idx, bool):
+            raise TypeError("Индекс должен быть целым числом.")
+        if idx < 0 or idx >= len(arr):
+            raise IndexError(f"Индекс {idx} вне границ списка (длина {len(arr)}).")
+        return arr[idx]
 
     def if_stmt(self, tree):
         self._check_stop()
@@ -326,6 +499,9 @@ class GUIInterpreter(Interpreter):
             raise TypeError("Операция не может быть выполнена с значением null/None.")
         if isinstance(v1, bool) or isinstance(v2, bool):
             raise TypeError("Оператор '+' не поддерживается для логического типа (bool).")
+        if isinstance(v1, list) or isinstance(v2, list):
+            raise TypeError(
+                "Оператор '+' не поддерживается для списков. Используйте append() для добавления элементов.")
         if isinstance(v1, str) or isinstance(v2, str):
             return str(v1) + str(v2)
         if type(v1) is not type(v2) and not (isinstance(v1, (int, float)) and isinstance(v2, (int, float))):
@@ -693,7 +869,7 @@ class CustomLanguageIDE:
         line_idx = self.editor.index("insert linestart")
         line_text = self.editor.get(line_idx, "insert")
         indent = re.match(r"^\s*", line_text).group(0)
-        code_part = re.sub(r'#.*$', '', line_text).rstrip()
+        code_part = remove_comments(line_text).rstrip()
         if code_part.endswith(":"):
             indent += "    "
         self.editor.insert(tk.INSERT, "\n" + indent)
@@ -721,7 +897,7 @@ class CustomLanguageIDE:
         patterns = [
             ("kw_control", r"\b(if|else|as|for|to)\b"),
             ("kw_decl", r"\b(var|true|false)\b"),
-            ("kw_builtin", r"\b(write|consol_write)\b"),
+            ("kw_builtin", r"\b(write|consol_write|len|append|pop|insert|delete|type)\b"),
             ("kw_logic", r"\b(and|or|no)\b"),
             ("kw_func", r"\b(func|return)\b"),
             ("number", r"\b\d+(\.\d+)?\b"),
@@ -868,7 +1044,7 @@ class CustomLanguageIDE:
                 self.write_console(
                     "\n[Синтаксическая ошибка] Неожиданный конец файла. Проверьте отступы блоков.",
                     tag="error")
-            except (NameError, TypeError, ZeroDivisionError, SyntaxError) as e:
+            except (NameError, TypeError, ZeroDivisionError, SyntaxError, IndexError) as e:
                 self.write_console(f"\n[Ошибка выполнения] {e}", tag="error")
             except Exception as e:
                 self.write_console(f"\n[Неизвестная ошибка] {e}", tag="error")
@@ -894,15 +1070,18 @@ class CustomLanguageIDE:
                                               font=("Consolas", 11), padx=25, pady=25, wrap=tk.WORD, state=tk.NORMAL,
                                               relief=tk.FLAT, border=0)
         text_area.pack(fill=tk.BOTH, expand=True)
-        text_area.tag_configure("h1", foreground="#569cd6", font=("Segoe UI", 18, "bold"), spacing3=10)
-        text_area.tag_configure("h2", foreground="#4fc1ff", font=("Segoe UI", 14, "bold"), spacing1=15, spacing3=5)
-        text_area.tag_configure("code", background="#2d2d30", foreground="#ce9178", font=("Consolas", 11), lmargin1=20,
-                                lmargin2=20, rmargin=20)
-        text_area.tag_configure("normal", font=("Segoe UI", 11))
-        doc_text = """
-ДОКУМЕНТАЦИЯ ПО ЯЗЫКУ ПРОГРАММИРОВАНИЯ Scriptl++
 
-Данный язык представляет собой интерпретируемый язык общего назначения с простым синтаксисом, вдохновленным Python и C. Блоки кода определяются ОТСТУПАМИ (как в Python), а не фигурными скобками.
+        # Стили для красивого отображения документации
+        text_area.tag_configure("h1", foreground="#569cd6", font=("Segoe UI", 16, "bold"), spacing3=10)
+        text_area.tag_configure("h2", foreground="#4fc1ff", font=("Segoe UI", 13, "bold"), spacing1=10, spacing3=5)
+        text_area.tag_configure("code", background="#2d2d30", foreground="#ce9178", font=("Consolas", 11),
+                                lmargin1=20, lmargin2=20, rmargin=20)
+        text_area.tag_configure("normal", font=("Segoe UI", 11), spacing1=3)
+        text_area.tag_configure("warning", foreground="#f48771", font=("Segoe UI", 11, "italic"))
+
+        doc_text = """ДОКУМЕНТАЦИЯ ПО ЯЗЫКУ ПРОГРАММИРОВАНИЯ Scriptl++
+
+Данный язык представляет собой интерпретируемый язык общего назначения с простым синтаксисом. Блоки кода определяются ОТСТУПАМИ (как в Python), а не фигурными скобками.
 
 Файлы программ имеют расширение .scriptl++
 
@@ -916,45 +1095,71 @@ class CustomLanguageIDE:
 • Блок кода начинается с НОВОЙ СТРОКИ с ОТСТУПОМ (4 пробела или Tab)
 • Блок заканчивается, когда отступ уменьшается до предыдущего уровня
 • Отступы должны быть последовательными (кратны 4 пробелам)
-• Нельзя смешивать табы и пробелы в одном файле хаотично
 
-Пример правильного оформления:
+Пример многострочного блока:
     if x > 5:
         write "Больше пяти"
         write x
 
-Пример однострочного блока (если инструкция одна):
+Пример однострочного блока (если инструкция всего одна):
     if x > 5: write "Больше пяти"
-
-Вложенные блоки:
-    for i = 1 to 3:
-        for j = 1 to 3:
-            write "i=" + i + " j=" + j
-
-ВАЖНО:
-• Фигурные скобки {} БОЛЬШЕ НЕ ИСПОЛЬЗУЮТСЯ
-• Пустые строки и строки с комментариями не учитываются при подсчёте отступов
-• Редактор автоматически добавляет отступ после Enter, если строка заканчивается на ':'
+    for i = 1 to 5: write i
 
 
 2. ПЕРЕМЕННЫЕ И ТИПЫ ДАННЫХ
 
-В языке используется строгая типизация. Перед использованием переменную необходимо ОБЯЗАТЕЛЬНО объявить.
-
 Объявление переменной:
-Ключевое слово 'var' используется для создания новой переменной.
     var имя = значение
 
 Изменение переменной:
     имя = новое_значение
 
 Поддерживаемые типы данных:
-• Числа: целые (42) и дробные (3.14).
-• Строки: заключаются в двойные кавычки ("Привет мир"). Поддерживаются экранирования: \\n (перенос), \\t (табуляция).
-• Логический тип (bool): только два значения — true и false.
+• Числа: целые (42) и дробные (3.14)
+• Строки: "Привет мир" (поддержка \\n, \\t, \\\")
+• Логический тип (bool): true и false
+• Списки: [1, 2, 3] — упорядоченные наборы значений
+• null — отсутствие значения (возвращается функциями без return)
 
 
-3. ОПЕРАТОРЫ
+3. СПИСКИ (МАССИВЫ)
+
+Список — это упорядоченный набор значений. Индексация начинается с 0.
+
+Создание списка:
+    var arr = [1, 2, 3]
+    var empty = []
+    var mixed = [1, "текст", true, 3.14]
+
+Обращение по индексу:
+    write arr[0]        # выведет 1
+    write arr[2]        # выведет 3
+
+Изменение элемента:
+    arr[1] = 100        # теперь arr = [1, 100, 3]
+
+Добавление элементов:
+    append(arr, 50)     # добавить в конец → [1, 100, 3, 50]
+    insert(arr, 0, 10)  # вставить по индексу → [10, 1, 100, 3, 50]
+
+Удаление элементов:
+    var last = pop(arr)      # удалить и вернуть последний
+    var val = delete(arr, 1) # удалить и вернуть элемент по индексу
+
+Длина списка:
+    var n = len(arr)
+
+Вложенные списки (матрицы):
+    var matrix = [[1, 2], [3, 4]]
+    write matrix[0][1]  # выведет 2
+
+ВАЖНО:
+• Индекс должен быть целым числом.
+• Индекс вне границ вызывает ошибку выполнения.
+• Списки изменяемы — операции append/pop/insert/delete меняют исходный список.
+
+
+4. ОПЕРАТОРЫ
 
 Арифметические:
     +  (сложение / конкатенация строк)
@@ -964,97 +1169,105 @@ class CustomLanguageIDE:
     %  (остаток от деления)
 
 Сравнения:
-    == (равно)
-    != (не равно)
-    <  (меньше)
-    >  (больше)
-    <= (меньше или равно)
-    >= (больше или равно)
+    == (равно), != (не равно)
+    <  (меньше), > (больше)
+    <= (меньше или равно), >= (больше или равно)
 
 Логические:
-    and (логическое И)
-    or  (логическое ИЛИ)
-    no  (логическое НЕ / отрицание)
+    and (И), or (ИЛИ), no (НЕ)
 
 
-4. ВВОД И ВЫВОД
+5. ВВОД И ВЫВОД
 
 Вывод данных в консоль:
     write выражение
 Пример: write "Привет!" или write x + 10
 
 Ввод данных из консоли:
-Функция consol_write() приостанавливает выполнение и ждет ввода пользователя в нижней панели консоли. Введенные данные автоматически преобразуются в нужный тип (число, bool или строка).
-Пример: var age = consol_write()
+    var x = consol_write()
+Примечание: Несмотря на название, функция consol_write() ОЖИДАЕТ ВВОД данных от пользователя в нижней панели консоли IDE. Введенные данные автоматически преобразуются в число, bool или строку.
 
 
-5. УПРАВЛЯЮЩИЕ КОНСТРУКЦИИ
+6. УПРАВЛЯЮЩИЕ КОНСТРУКЦИИ
 
-Условные операторы (if / else):
+Условие:
     if условие:
         код
     else:
         код
 
 Цикл с условием (аналог while):
-Ключевое слово 'as' используется для циклов с предусловием.
     as условие:
         код
 
-Цикл со счетчиком (аналог for):
-Ключевое слово 'for' выполняет блок кода от начального до конечного значения (включительно), увеличивая счетчик на 1.
+Цикл со счётчиком (аналог for):
     for переменная = начало to конец:
         код
 
 
-6. КОММЕНТАРИИ
+7. КОММЕНТАРИИ
 
 Однострочные комментарии начинаются с символа #.
     # Это комментарий, интерпретатор его игнорирует
+    write "Цвет: #ff0000"  # Символ # внутри строки не ломает код
 
 
-7. ФУНКЦИИ
+8. ФУНКЦИИ
 
-Объявление функции:
-Ключевое слово 'func' используется для создания функции. Функция может принимать параметры и возвращать значение через 'return'.
-    func имя(параметр1, параметр2):
-        код функции
+Объявление:
+    func имя(параметры):
+        код
         return результат
 
-Вызов функции:
-    var res = имя(10, 20)
-
-Пример простой функции:
+Пример:
     func sum(a, b):
         return a + b
     write "Сумма: " + sum(5, 7)
 
-Рекурсивная функция (функция, вызывающая сама себя):
+Рекурсия:
     func factorial(n):
-        if n == 0:
+        if n <= 1:
             return 1
         return n * factorial(n - 1)
-    write "5! = " + factorial(5)
 
 Особенности:
-• Функции имеют свою локальную область видимости — переменные внутри функции не видны снаружи.
-• Если функция не содержит 'return', она возвращает null.
+• Функции имеют свою локальную область видимости.
+• Если функция не содержит return, она возвращает null.
 • Функции поддерживают рекурсию.
-• Нельзя переопределить встроенную функцию 'consol_write'.
+• Нельзя переопределить встроенную функцию consol_write.
 
 
-8. ПРИМЕР ПРОГРАММЫ
+9. ВСТРОЕННЫЕ ФУНКЦИИ
 
-# Вычисление факториала
-write "Введите число:"
-var n = consol_write()
+• len(x) — длина списка или строки
+• append(list, value) — добавить элемент в конец списка
+• pop(list) — удалить и вернуть последний элемент списка
+• insert(list, index, value) — вставить элемент по индексу
+• delete(list, index) — удалить и вернуть элемент по индексу
+• type(x) — получить тип значения ("int", "float", "str", "bool", "list", "null")
 
-func factorial(n):
-    if n <= 1:
-        return 1
-    return n * factorial(n - 1)
 
-write "Факториал " + n + " = " + factorial(n)
+10. ПРИМЕР ПРОГРАММЫ
+
+# Работа со списком и функциями
+var numbers = [10, 20, 30]
+append(numbers, 40)
+
+write "Список: "
+write numbers
+write "Длина: " + len(numbers)
+
+# Функция для поиска максимума
+func find_max(arr):
+    if len(arr) == 0:
+        return 0
+    var max_val = arr[0]
+    for i = 1 to len(arr) - 1:
+        if arr[i] > max_val:
+            max_val = arr[i]
+    return max_val
+
+write "Максимум: " + find_max(numbers)
 """
         text_area.insert(tk.END, doc_text)
         text_area.config(state=tk.DISABLED)
