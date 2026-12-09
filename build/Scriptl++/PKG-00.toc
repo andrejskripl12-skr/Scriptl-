@@ -1,0 +1,177 @@
+('D:\\проект\\build\\Scriptl++\\Scriptl++.pkg',
+ {'BINARY': True,
+  'DATA': True,
+  'EXECUTABLE': True,
+  'EXTENSION': True,
+  'PYMODULE': True,
+  'PYSOURCE': True,
+  'PYZ': False,
+  'SPLASH': True,
+  'SYMLINK': False},
+ [('pyi-contents-directory _internal', '', 'OPTION'),
+  ('PYZ-00.pyz', 'D:\\проект\\build\\Scriptl++\\PYZ-00.pyz', 'PYZ'),
+  ('struct', 'D:\\проект\\build\\Scriptl++\\localpycs\\struct.pyc', 'PYMODULE'),
+  ('pyimod01_archive',
+   'D:\\проект\\build\\Scriptl++\\localpycs\\pyimod01_archive.pyc',
+   'PYMODULE'),
+  ('pyimod02_importers',
+   'D:\\проект\\build\\Scriptl++\\localpycs\\pyimod02_importers.pyc',
+   'PYMODULE'),
+  ('pyimod03_ctypes',
+   'D:\\проект\\build\\Scriptl++\\localpycs\\pyimod03_ctypes.pyc',
+   'PYMODULE'),
+  ('pyimod04_pywin32',
+   'D:\\проект\\build\\Scriptl++\\localpycs\\pyimod04_pywin32.pyc',
+   'PYMODULE'),
+  ('pyiboot01_bootstrap',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\PyInstaller\\loader\\pyiboot01_bootstrap.py',
+   'PYSOURCE'),
+  ('pyi_rth_inspect',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks\\pyi_rth_inspect.py',
+   'PYSOURCE'),
+  ('pyi_rth_pkgutil',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks\\pyi_rth_pkgutil.py',
+   'PYSOURCE'),
+  ('pyi_rth_multiprocessing',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks\\pyi_rth_multiprocessing.py',
+   'PYSOURCE'),
+  ('pyi_rth__tkinter',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks\\pyi_rth__tkinter.py',
+   'PYSOURCE'),
+  ('Scriptl++', 'D:\\проект\\Scriptl++.py', 'PYSOURCE'),
+  ('python314.dll',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\python314.dll',
+   'BINARY'),
+  ('select.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\select.pyd',
+   'EXTENSION'),
+  ('_decimal.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_decimal.pyd',
+   'EXTENSION'),
+  ('_socket.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_socket.pyd',
+   'EXTENSION'),
+  ('_hashlib.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_hashlib.pyd',
+   'EXTENSION'),
+  ('_ssl.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_ssl.pyd',
+   'EXTENSION'),
+  ('unicodedata.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\unicodedata.pyd',
+   'EXTENSION'),
+  ('_zstd.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_zstd.pyd',
+   'EXTENSION'),
+  ('_lzma.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_lzma.pyd',
+   'EXTENSION'),
+  ('_bz2.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_bz2.pyd',
+   'EXTENSION'),
+  ('_multiprocessing.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_multiprocessing.pyd',
+   'EXTENSION'),
+  ('pyexpat.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\pyexpat.pyd',
+   'EXTENSION'),
+  ('_ctypes.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_ctypes.pyd',
+   'EXTENSION'),
+  ('_queue.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_queue.pyd',
+   'EXTENSION'),
+  ('_overlapped.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_overlapped.pyd',
+   'EXTENSION'),
+  ('_asyncio.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_asyncio.pyd',
+   'EXTENSION'),
+  ('_tkinter.pyd',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\_tkinter.pyd',
+   'EXTENSION'),
+  ('VCRUNTIME140.dll',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\VCRUNTIME140.dll',
+   'BINARY'),
+  ('libcrypto-3.dll',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\libcrypto-3.dll',
+   'BINARY'),
+  ('libssl-3.dll',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\libssl-3.dll',
+   'BINARY'),
+  ('libffi-8.dll',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\libffi-8.dll',
+   'BINARY'),
+  ('libtommath.dll',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\libtommath.dll',
+   'BINARY'),
+  ('tcl90.dll',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\tcl90.dll',
+   'BINARY'),
+  ('tcl9tk90.dll',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\tcl9tk90.dll',
+   'BINARY'),
+  ('zlib1.dll',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\DLLs\\zlib1.dll',
+   'BINARY'),
+  ('lark\\grammars\\python.lark',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\lark\\grammars\\python.lark',
+   'DATA'),
+  ('lark\\grammars\\unicode.lark',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\lark\\grammars\\unicode.lark',
+   'DATA'),
+  ('lark\\grammars\\lark.lark',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\lark\\grammars\\lark.lark',
+   'DATA'),
+  ('lark\\grammars\\common.lark',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\lark\\grammars\\common.lark',
+   'DATA'),
+  ('lark\\py.typed',
+   'C:\\Users\\Андрей '
+   'Скриплёнок\\AppData\\Local\\Python\\pythoncore-3.14-64\\Lib\\site-packages\\lark\\py.typed',
+   'DATA'),
+  ('base_library.zip',
+   'D:\\проект\\build\\Scriptl++\\base_library.zip',
+   'DATA')],
+ 'python314.dll',
+ False,
+ False,
+ False,
+ [],
+ None,
+ None,
+ None)
