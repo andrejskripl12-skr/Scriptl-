@@ -1,10 +1,6 @@
 import ast
 from lark import Lark, exceptions
 from lark.visitors import Interpreter
-
-# ==========================================
-# 1. ПРЕПРОЦЕССОР ОТСТУПОВ
-# ==========================================
 def remove_comments(line):
     """Удаляет комментарии #, не трогая символ внутри строк."""
     in_string = False
@@ -34,22 +30,28 @@ def preprocess_indentation(code):
     lines = code.split("\n")
     result = []
     indent_stack = [0]
+
     for line_num, line in enumerate(lines, 1):
         code_part = remove_comments(line)
         stripped = code_part.strip()
+
         if not stripped:
             result.append(line)
             continue
+
         normalized = line.replace("\t", "    ")
         indent = len(normalized) - len(normalized.lstrip(" "))
+
         if indent % 4 != 0:
             raise IndentationError(
                 f"Строка {line_num}: отступ ({indent}) должен быть кратен 4 пробелам."
             )
+
         current_indent = indent_stack[-1]
+
         if indent > current_indent:
             indent_stack.append(indent)
-            result.append("__SCRIPTL_INDENT__\n" + line)
+            result.append("SCRIPTL_INDENT\n" + line)
         elif indent < current_indent:
             dedents = 0
             while len(indent_stack) > 1 and indent_stack[-1] > indent:
@@ -59,110 +61,115 @@ def preprocess_indentation(code):
                 raise IndentationError(
                     f"Строка {line_num}: некорректный уровень отступа при возврате из блока."
                 )
-            result.append("\n".join(["__SCRIPTL_DEDENT__"] * dedents) + "\n" + line)
+            result.append("\n".join(["SCRIPTL_DEDENT"] * dedents) + "\n" + line)
         else:
             result.append(line)
+
     while len(indent_stack) > 1:
         indent_stack.pop()
-        result.append("__SCRIPTL_DEDENT__")
+        result.append("SCRIPTL_DEDENT")
+
     return "\n".join(result)
-
-
-# ==========================================
-# 2. ГРАММАТИКА SCRIPTL++
-# ==========================================
 grammar = r"""
 start: statement*
+
 ?statement: _PRINT expression                                   -> print_stmt
-           | _VAR CNAME _EQ expression                          -> var_decl_stmt
-           | CNAME _LBRACKET expression _RBRACKET _EQ expression -> index_assign_stmt
-           | CNAME _EQ expression                               -> assign_stmt
-           | _FUNC CNAME _LPAREN arg_list? _RPAREN _COLON body  -> func_decl
-           | _RETURN expression?                                -> return_stmt
-           | _BREAK                                             -> break_stmt
-           | _CONTINUE                                          -> continue_stmt
-           | _IF condition _COLON body _ELSE _COLON body       -> if_else_stmt
-           | _IF condition _COLON body                          -> if_stmt
-           | _WHILE condition _COLON body                       -> while_stmt
-           | _FOR CNAME _EQ expression _TO expression _COLON body -> for_stmt
-           | CNAME _LPAREN expr_list? _RPAREN                   -> expr_call_stmt
- body: _INDENT statement+ _DEDENT                                 -> block_body
-     | statement                                                  -> single_body
- arg_list: CNAME ("," CNAME)*
- expr_list: expression ("," expression)*
- ?condition: condition _OR and_expr                               -> or_op
-           | and_expr
- ?and_expr: and_expr _AND not_expr                                -> and_op
-          | not_expr
- ?not_expr: _NOT not_expr                                         -> not_op
-          | expression comp_op expression                         -> comp
-          | expression                                            -> truthy_expr
-          | _LPAREN condition _RPAREN                             -> paren_cond
- ?comp_op: LE | GE | EQ_OP | NE | LT | GT
- LE: "<="
- GE: ">="
- EQ_OP: "=="
- NE: "!="
- LT: "<"
- GT: ">"
- ?expression: expression "+" term -> add
-            | expression "-" term -> sub
-            | term
- ?term: term "**" factor -> pow
-      | term "*" factor -> mul
-      | term "/" factor -> div
-      | term "%" factor -> mod
-      | factor
- ?factor: NUMBER                                                -> number
-        | ESCAPED_STRING                                        -> string
-        | TRUE                                                  -> bool_true
-        | FALSE                                                 -> bool_false
-        | _LBRACKET expr_list? _RBRACKET                        -> list_literal
-        | CNAME _LBRACKET expression _RBRACKET                  -> index_access
-        | CNAME _LPAREN expr_list? _RPAREN                      -> func_call
-        | "-" factor                                            -> neg
-        | "+" factor                                            -> pos
-        | _INPUT _LPAREN _RPAREN                                -> input_fn
-        | _LPAREN expression _RPAREN
-        | CNAME                                                 -> variable
- TRUE: "true"
- FALSE: "false"
- _AND: "and"
- _OR: "or"
- _NOT: "no"
- _VAR: "var"
- _PRINT: "write"
- _FUNC: "func"
- _RETURN: "return"
- _BREAK: "break"
- _CONTINUE: "continue"
- _IF: "if"
- _ELSE: "else"
- _WHILE: "as"
- _FOR: "for"
- _TO: "to"
- _INPUT.2: "consol_write"
- _EQ: "="
- _COLON: ":"
- _LPAREN: "("
- _RPAREN: ")"
- _LBRACKET: "["
- _RBRACKET: "]"
- _INDENT: "__SCRIPTL_INDENT__"
- _DEDENT: "__SCRIPTL_DEDENT__"
- COMMENT: /#[^\n]*/
- %import common.CNAME
- %import common.NUMBER
- %import common.ESCAPED_STRING
- %import common.WS
- %ignore WS
- %ignore COMMENT
+          | _VAR CNAME _EQ expression                          -> var_decl_stmt
+          | CNAME _LBRACKET expression _RBRACKET _EQ expression -> index_assign_stmt
+          | CNAME _EQ expression                               -> assign_stmt
+          | _FUNC CNAME _LPAREN arg_list? _RPAREN _COLON body  -> func_decl
+          | _RETURN expression?                                -> return_stmt
+          | _BREAK                                             -> break_stmt
+          | _CONTINUE                                          -> continue_stmt
+          | _IF condition _COLON body _ELSE _COLON body       -> if_else_stmt
+          | _IF condition _COLON body                          -> if_stmt
+          | _WHILE condition _COLON body                       -> while_stmt
+          | _FOR CNAME _EQ expression _TO expression _COLON body -> for_stmt
+          | CNAME _LPAREN expr_list? _RPAREN                   -> expr_call_stmt
+
+body: _INDENT statement+ _DEDENT                                 -> block_body
+    | statement                                                  -> single_body
+
+arg_list: CNAME ("," CNAME)*
+expr_list: expression ("," expression)*
+
+?condition: condition _OR and_expr                               -> or_op
+          | and_expr
+
+?and_expr: and_expr _AND not_expr                                -> and_op
+         | not_expr
+
+?not_expr: _NOT not_expr                                         -> not_op
+         | expression comp_op expression                         -> comp
+         | expression                                            -> truthy_expr
+         | _LPAREN condition _RPAREN                             -> paren_cond
+
+?comp_op: LE | GE | EQ_OP | NE | LT | GT
+LE: "<="
+GE: ">="
+EQ_OP: "=="
+NE: "!="
+LT: "<"
+GT: ">"
+
+?expression: expression "+" term -> add
+           | expression "-" term -> sub
+           | term
+
+?term: term "**" factor -> pow
+     | term "*" factor -> mul
+     | term "/" factor -> div
+     | term "%" factor -> mod
+     | factor
+
+?factor: NUMBER                                                -> number
+       | ESCAPED_STRING                                        -> string
+       | TRUE                                                  -> bool_true
+       | FALSE                                                 -> bool_false
+       | _LBRACKET expr_list? _RBRACKET                        -> list_literal
+       | CNAME _LBRACKET expression _RBRACKET                  -> index_access
+       | CNAME _LPAREN expr_list? _RPAREN                      -> func_call
+       | "-" factor                                            -> neg
+       | "+" factor                                            -> pos
+       | _INPUT _LPAREN _RPAREN                                -> input_fn
+       | _LPAREN expression _RPAREN
+       | CNAME                                                 -> variable
+
+TRUE: "true"
+FALSE: "false"
+_AND: "and"
+_OR: "or"
+_NOT: "no"
+_VAR: "var"
+_PRINT: "write"
+_FUNC: "func"
+_RETURN: "return"
+_BREAK: "break"
+_CONTINUE: "continue"
+_IF: "if"
+_ELSE: "else"
+_WHILE: "as"
+_FOR: "for"
+_TO: "to"
+_INPUT.2: "consol_write"
+_EQ: "="
+_COLON: ":"
+_LPAREN: "("
+_RPAREN: ")"
+_LBRACKET: "["
+_RBRACKET: "]"
+_INDENT: "SCRIPTL_INDENT"
+_DEDENT: "SCRIPTL_DEDENT"
+
+COMMENT: /#[^\n]*/
+%import common.CNAME
+%import common.NUMBER
+%import common.ESCAPED_STRING
+%import common.WS
+%ignore WS
+%ignore COMMENT
 """
 
-
-# ==========================================
-# 3. ИСКЛЮЧЕНИЯ
-# ==========================================
 class StopExecution(Exception):
     pass
 
@@ -182,11 +189,6 @@ class BreakException(Exception):
 
 class ContinueException(Exception):
     pass
-
-
-# ==========================================
-# 4. ИНТЕРПРЕТАТОР SCRIPTL++
-# ==========================================
 class ScriptlInterpreter(Interpreter):
     BUILTINS = {
         "len", "append", "pop", "insert", "delete", "type",
@@ -195,20 +197,17 @@ class ScriptlInterpreter(Interpreter):
     }
     RESERVED = BUILTINS | {"consol_write"}
 
-    def __init__(self, output_callback, input_callback, max_steps=50000, trace_callback=None):
+    def __init__(self, output_callback, input_callback, max_steps=50000):
         self.env = [{}]
         self.output_callback = output_callback
         self.input_callback = input_callback
         self.steps = 0
         self.max_steps = max_steps
-        self.trace_callback = trace_callback
 
-    def _tick(self, node_label="stmt", line=None):
+    def _tick(self, node_label="stmt"):
         self.steps += 1
         if self.steps > self.max_steps:
             raise StopExecution("Превышен лимит шагов выполнения (возможен бесконечный цикл).")
-        if self.trace_callback is not None:
-            self.trace_callback(self.steps, node_label, line, self.env)
 
     def _get_var(self, name):
         for scope in reversed(self.env):
@@ -251,27 +250,23 @@ class ScriptlInterpreter(Interpreter):
             raise TypeError(f"Аргумент {func_name}() должен быть списком.")
         return val
 
-    def _get_line(self, tree):
-        meta = getattr(tree, "meta", None)
-        return getattr(meta, "line", None) if meta else None
-
     # --- Служебные узлы ---
     def start(self, tree):
         for child in tree.children:
-            self._tick("start_stmt", self._get_line(child))
+            self._tick("start_stmt")
             try:
                 self.visit(child)
             except ReturnException:
                 raise SyntaxError("'return' можно использовать только внутри функции.")
 
     def expr_call_stmt(self, tree):
-        self._tick("expr_call", self._get_line(tree))
+        self._tick("expr_call")
         name = str(tree.children[0])
         args = self.visit(tree.children[1]) if len(tree.children) == 2 else []
         return self._invoke_function(name, args)
 
     def print_stmt(self, tree):
-        self._tick("write", self._get_line(tree))
+        self._tick("write")
         val = self.visit(tree.children[0])
         if isinstance(val, bool):
             self.output_callback("true" if val else "false")
@@ -300,7 +295,7 @@ class ScriptlInterpreter(Interpreter):
         return "[" + ", ".join(items) + "]"
 
     def var_decl_stmt(self, tree):
-        self._tick("var_decl", self._get_line(tree))
+        self._tick("var_decl")
         var_name = str(tree.children[0])
         if var_name in self.RESERVED:
             raise NameError(f"Имя '{var_name}' зарезервировано.")
@@ -311,13 +306,13 @@ class ScriptlInterpreter(Interpreter):
         return val
 
     def assign_stmt(self, tree):
-        self._tick("assign", self._get_line(tree))
+        self._tick("assign")
         var_name = str(tree.children[0])
         val = self.visit(tree.children[1])
         return self._set_var(var_name, val)
 
     def index_assign_stmt(self, tree):
-        self._tick("index_assign", self._get_line(tree))
+        self._tick("index_assign")
         var_name = str(tree.children[0])
         idx = self.visit(tree.children[1])
         val = self.visit(tree.children[2])
@@ -330,11 +325,11 @@ class ScriptlInterpreter(Interpreter):
 
     def block_body(self, tree):
         for stmt in tree.children:
-            self._tick("block_stmt", self._get_line(stmt))
+            self._tick("block_stmt")
             self.visit(stmt)
 
     def single_body(self, tree):
-        self._tick("single_stmt", self._get_line(tree))
+        self._tick("single_stmt")
         self.visit(tree.children[0])
 
     def func_decl(self, tree):
@@ -350,7 +345,7 @@ class ScriptlInterpreter(Interpreter):
         self.env[-1][name] = {"type": "func", "params": params, "body": body}
 
     def func_call(self, tree):
-        self._tick("func_call", self._get_line(tree))
+        self._tick("func_call")
         name = str(tree.children[0])
         args = self.visit(tree.children[1]) if len(tree.children) == 2 else []
         return self._invoke_function(name, args)
@@ -358,11 +353,14 @@ class ScriptlInterpreter(Interpreter):
     def _invoke_function(self, name, args):
         if name in self.BUILTINS:
             return self._call_builtin(name, args)
+
         func_def = self._get_var(name)
         if not isinstance(func_def, dict) or func_def.get("type") != "func":
             raise TypeError(f"'{name}' не является функцией.")
+
         if len(args) != len(func_def["params"]):
             raise TypeError(f"Функция '{name}' ожидает {len(func_def['params'])} аргументов, получено {len(args)}.")
+
         self.env.append(dict(zip(func_def["params"], args)))
         try:
             self.visit(func_def["body"])
@@ -381,12 +379,14 @@ class ScriptlInterpreter(Interpreter):
             if isinstance(args[0], (list, str)):
                 return len(args[0])
             raise TypeError("len() работает только со списками и строками.")
+
         if name == "append":
             if len(args) != 2:
                 raise TypeError("append() принимает 2 аргумента.")
             lst = self._require_list(args[0], "append")
             lst.append(args[1])
             return None
+
         if name == "pop":
             if len(args) != 1:
                 raise TypeError("pop() принимает 1 аргумент.")
@@ -394,6 +394,7 @@ class ScriptlInterpreter(Interpreter):
             if not lst:
                 raise IndexError("pop() из пустого списка.")
             return lst.pop()
+
         if name == "insert":
             if len(args) != 3:
                 raise TypeError("insert() принимает 3 аргумента.")
@@ -405,12 +406,14 @@ class ScriptlInterpreter(Interpreter):
                 raise IndexError(f"Индекс {args[1]} вне границ для insert.")
             lst.insert(idx, args[2])
             return None
+
         if name == "delete":
             if len(args) != 2:
                 raise TypeError("delete() принимает 2 аргумента.")
             lst = self._require_list(args[0], "delete")
             idx = self._normalize_index(args[1], len(lst))
             return lst.pop(idx)
+
         if name == "type":
             if len(args) != 1:
                 raise TypeError("type() принимает 1 аргумент.")
@@ -428,32 +431,39 @@ class ScriptlInterpreter(Interpreter):
             if len(args) != 1 or not isinstance(args[0], str):
                 raise TypeError("upper() принимает 1 строковый аргумент.")
             return args[0].upper()
+
         if name == "lower":
             if len(args) != 1 or not isinstance(args[0], str):
                 raise TypeError("lower() принимает 1 строковый аргумент.")
             return args[0].lower()
+
         if name == "strip":
             if len(args) != 1 or not isinstance(args[0], str):
                 raise TypeError("strip() принимает 1 строковый аргумент.")
             return args[0].strip()
+
         if name == "split":
             if len(args) == 1 and isinstance(args[0], str):
                 return args[0].split()
             if len(args) == 2 and isinstance(args[0], str) and isinstance(args[1], str):
                 return args[0].split(args[1])
             raise TypeError("split(str[, sep]) — строка и опциональный разделитель.")
+
         if name == "replace":
             if len(args) != 3 or not all(isinstance(a, str) for a in args):
                 raise TypeError("replace(str, old, new) — три строковых аргумента.")
             return args[0].replace(args[1], args[2])
+
         if name == "find":
             if len(args) != 2 or not isinstance(args[0], str) or not isinstance(args[1], str):
                 raise TypeError("find(str, sub) — две строки.")
             return args[0].find(args[1])
+
         if name == "starts_with":
             if len(args) != 2 or not isinstance(args[0], str) or not isinstance(args[1], str):
                 raise TypeError("starts_with(str, prefix) — две строки.")
             return args[0].startswith(args[1])
+
         if name == "ends_with":
             if len(args) != 2 or not isinstance(args[0], str) or not isinstance(args[1], str):
                 raise TypeError("ends_with(str, suffix) — две строки.")
@@ -468,6 +478,7 @@ class ScriptlInterpreter(Interpreter):
             if arg is None: return "null"
             if isinstance(arg, list): return self._format_list(arg)
             return str(arg)
+
         if name == "to_int":
             if len(args) != 1:
                 raise TypeError("to_int() принимает 1 аргумент.")
@@ -476,9 +487,12 @@ class ScriptlInterpreter(Interpreter):
             if isinstance(arg, int): return arg
             if isinstance(arg, float): return int(arg)
             if isinstance(arg, str):
-                try: return int(arg)
-                except ValueError: raise ValueError(f"Невозможно преобразовать '{arg}' в int.")
+                try:
+                    return int(arg)
+                except ValueError:
+                    raise ValueError(f"Невозможно преобразовать '{arg}' в int.")
             raise TypeError(f"to_int() не поддерживает тип {type(arg).__name__}.")
+
         if name == "to_float":
             if len(args) != 1:
                 raise TypeError("to_float() принимает 1 аргумент.")
@@ -486,33 +500,35 @@ class ScriptlInterpreter(Interpreter):
             if isinstance(arg, bool): return 1.0 if arg else 0.0
             if isinstance(arg, (int, float)): return float(arg)
             if isinstance(arg, str):
-                try: return float(arg)
-                except ValueError: raise ValueError(f"Невозможно преобразовать '{arg}' в float.")
+                try:
+                    return float(arg)
+                except ValueError:
+                    raise ValueError(f"Невозможно преобразовать '{arg}' в float.")
             raise TypeError(f"to_float() не поддерживает тип {type(arg).__name__}.")
 
         raise NameError(f"Неизвестная функция '{name}'.")
 
     # --- УПРАВЛЯЮЩИЕ КОНСТРУКЦИИ ---
     def return_stmt(self, tree):
-        self._tick("return", self._get_line(tree))
+        self._tick("return")
         val = self.visit(tree.children[0]) if tree.children else None
         raise ReturnException(val)
 
     def break_stmt(self, tree):
-        self._tick("break", self._get_line(tree))
+        self._tick("break")
         raise BreakException()
 
     def continue_stmt(self, tree):
-        self._tick("continue", self._get_line(tree))
+        self._tick("continue")
         raise ContinueException()
 
     def if_stmt(self, tree):
-        self._tick("if", self._get_line(tree))
+        self._tick("if")
         if self.visit(tree.children[0]):
             self.visit(tree.children[1])
 
     def if_else_stmt(self, tree):
-        self._tick("if_else", self._get_line(tree))
+        self._tick("if_else")
         if self.visit(tree.children[0]):
             self.visit(tree.children[1])
         else:
@@ -522,7 +538,7 @@ class ScriptlInterpreter(Interpreter):
         cond_node = tree.children[0]
         body_node = tree.children[1]
         while self.visit(cond_node):
-            self._tick("as_loop", self._get_line(tree))
+            self._tick("as_loop")
             try:
                 self.visit(body_node)
             except BreakException:
@@ -536,12 +552,13 @@ class ScriptlInterpreter(Interpreter):
         start_val = self.visit(tree.children[1])
         end_val = self.visit(tree.children[2])
         body_node = tree.children[3]
+
         self._require_numbers(start_val, end_val, "for")
 
-        # Сохраняем предыдущее значение переменной (если было)
         had_prev = False
         prev_val = None
         owner_scope_idx = None
+
         for i, scope in enumerate(reversed(self.env)):
             if var_name in scope:
                 had_prev = True
@@ -553,7 +570,7 @@ class ScriptlInterpreter(Interpreter):
         current_val = start_val
         try:
             while current_val <= end_val:
-                self._tick("for_loop", self._get_line(tree))
+                self._tick("for_loop")
                 if owner_scope_idx is not None:
                     self.env[owner_scope_idx][var_name] = current_val
                 else:
@@ -647,7 +664,7 @@ class ScriptlInterpreter(Interpreter):
         return -val
 
     def input_fn(self, tree):
-        self._tick("consol_write", self._get_line(tree))
+        self._tick("consol_write")
         val = self.input_callback()
         if val is None:
             raise StopExecution("Не переданы входные данные для consol_write().")
@@ -709,37 +726,15 @@ class ScriptlInterpreter(Interpreter):
 
     def not_op(self, tree):
         return not bool(self.visit(tree.children[0]))
-
-
-# ==========================================
-# 5. ЗАПУСК СКРИПТА
-# ==========================================
 PARSER = Lark(grammar, parser="lalr", propagate_positions=True)
 
 
-def _snapshot_env(env):
-    """Создаёт безопасный читаемый снимок стека областей видимости для отладчика."""
-    frames = []
-    for idx, scope in enumerate(env):
-        items = {}
-        for k, v in scope.items():
-            if isinstance(v, dict) and v.get("type") == "func":
-                params = ", ".join(v.get("params", []))
-                items[k] = f"<func({params})>"
-            else:
-                items[k] = repr(v)
-        frames.append((idx, items))
-    return frames
-
-
-def run_scriptl(code, inputs=None, debug=False):
+def run_scriptl(code, inputs=None):
     """
     Запускает код Scriptl++ и возвращает:
-    (список строк вывода, текст ошибки или None, debug_report).
+    (список строк вывода, текст ошибки или None).
     """
     outputs = []
-    traces = []
-    last_frames = []
     inp_iter = iter(inputs or [])
 
     def _inp():
@@ -748,53 +743,25 @@ def run_scriptl(code, inputs=None, debug=False):
         except StopIteration:
             return None
 
-    def _trace(step_num, label, line, env):
-        nonlocal last_frames
-        last_frames = _snapshot_env(env)
-        if debug:
-            top_vars = last_frames[-1][1] if last_frames else {}
-            traces.append(
-                f"#{step_num:03d} [{label}] depth={len(last_frames)} vars={top_vars}"
-            )
-
-    report = {
-        "preprocessed": None,
-        "ast_pretty": None,
-        "steps_count": 0,
-        "traces": traces,
-        "final_frames": [],
-    }
     try:
         processed = preprocess_indentation(code)
-        report["preprocessed"] = processed
         tree = PARSER.parse(processed)
-        if debug:
-            report["ast_pretty"] = tree.pretty()
         interp = ScriptlInterpreter(
             output_callback=outputs.append,
             input_callback=_inp,
-            trace_callback=_trace if debug else None,
         )
         interp.visit(tree)
-        report["steps_count"] = interp.steps
-        report["final_frames"] = _snapshot_env(interp.env)
-        return outputs, None, report
+        return outputs, None
     except IndentationError as e:
-        report["final_frames"] = last_frames
-        return outputs, f"Ошибка отступа: {e}", report
+        return outputs, f"Ошибка отступа: {e}"
     except exceptions.UnexpectedCharacters as e:
-        report["final_frames"] = last_frames
-        return outputs, f"Синтаксическая ошибка: символ '{e.char}' (строка {e.line})", report
+        return outputs, f"Синтаксическая ошибка: символ '{e.char}' (строка {e.line})"
     except exceptions.UnexpectedToken as e:
-        report["final_frames"] = last_frames
         tok = e.token.value if e.token else "EOF"
-        return outputs, f"Синтаксическая ошибка около '{tok}' (строка {e.line})", report
+        return outputs, f"Синтаксическая ошибка около '{tok}' (строка {e.line})"
     except exceptions.UnexpectedEOF:
-        report["final_frames"] = last_frames
-        return outputs, "Неожиданный конец программы. Проверьте двоеточия и отступы.", report
+        return outputs, "Неожиданный конец программы. Проверьте двоеточия и отступы."
     except (StopExecution, NameError, TypeError, ZeroDivisionError, SyntaxError, IndexError, ValueError) as e:
-        report["final_frames"] = last_frames
-        return outputs, str(e), report
+        return outputs, str(e)
     except Exception as e:
-        report["final_frames"] = last_frames
-        return outputs, f"Ошибка выполнения: {e}", report
+        return outputs, f"Ошибка выполнения: {e}"
